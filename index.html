@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classroom Activity Picker + Projectables</title>
+<style>
+  :root { --navy:#1F4E78; --accent:#e8590c; --bg:#f6f8fb; --card:#ffffff; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI', Arial, sans-serif; }
+  body { background:var(--bg); color:#222; padding:24px; max-width:1100px; margin:0 auto; }
+  h1 { color:var(--navy); font-size:1.9rem; }
+  .sub { color:#667; margin:4px 0 18px; font-size:.95rem; }
+  .controls { background:var(--card); border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.08); margin-bottom:18px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
+  .row label { font-weight:600; color:var(--navy); font-size:.85rem; min-width:70px; }
+  .chip { border:1px solid #ccd; background:#fff; border-radius:20px; padding:5px 14px; cursor:pointer; font-size:.85rem; transition:.15s; }
+  .chip.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  #search { flex:1; min-width:200px; padding:8px 12px; border:1px solid #ccd; border-radius:8px; font-size:.9rem; }
+  #spin { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:12px 22px; font-size:1.05rem; font-weight:700; cursor:pointer; box-shadow:0 2px 6px rgba(232,89,12,.4); }
+  #spin:active { transform:scale(.97); }
+  #count { color:#667; font-size:.85rem; margin-left:auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:12px; }
+  .card { background:var(--card); border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,.07); border-left:4px solid var(--navy); cursor:pointer; transition:.15s; }
+  .card:hover { transform:translateY(-2px); box-shadow:0 4px 10px rgba(31,78,120,.18); }
+  .card h3 { font-size:1rem; color:var(--navy); margin-bottom:4px; }
+  .card p { font-size:.87rem; color:#445; line-height:1.4; }
+  .card .open-hint { font-size:.72rem; color:var(--accent); font-weight:700; margin-top:6px; }
+  .tags { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { font-size:.7rem; background:#eef2f8; color:var(--navy); border-radius:10px; padding:2px 8px; }
+  .tag.energy-high{background:#ffe3e3;color:#c92a2a} .tag.energy-medium{background:#fff3bf;color:#997a00} .tag.energy-low{background:#d3f9d8;color:#2b8a3e}
+  footer { margin-top:22px; color:#889; font-size:.78rem; text-align:center; }
+
+  /* ------- PROJECTABLE ------- */
+  #proj { display:none; position:fixed; inset:0; background:#fff; z-index:50; overflow-y:auto; padding:34px 5vw; }
+  #proj.show { display:block; }
+  .pj-top { display:flex; gap:10px; justify-content:flex-end; margin-bottom:6px; }
+  .pj-btn { border:2px solid var(--navy); background:#fff; color:var(--navy); border-radius:10px; padding:9px 18px; font-size:1rem; font-weight:700; cursor:pointer; }
+  .pj-btn.solid { background:var(--navy); color:#fff; }
+  .pj-emoji { font-size:4.5rem; line-height:1; }
+  .pj-head { display:flex; align-items:center; gap:22px; margin-bottom:8px; }
+  .pj-title { font-size:3.2rem; color:var(--navy); font-weight:800; line-height:1.1; }
+  .pj-what { font-size:1.6rem; color:#334; margin:6px 0 20px; max-width:900px; line-height:1.35; }
+  .pj-info { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:24px; }
+  .pj-pill { background:#eef2f8; border-radius:14px; padding:10px 20px; font-size:1.25rem; font-weight:700; color:var(--navy); }
+  .steps { max-width:950px; }
+  .step { display:flex; align-items:flex-start; gap:18px; margin-bottom:16px; background:#f6f8fb; border-radius:16px; padding:16px 20px; }
+  .step .n { flex:0 0 56px; height:56px; border-radius:50%; background:var(--navy); color:#fff; font-size:1.7rem; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .step .t { font-size:1.7rem; line-height:1.35; padding-top:8px; }
+  .pj-bottom { display:flex; gap:30px; align-items:center; flex-wrap:wrap; margin-top:26px; }
+  .voice { font-size:1.4rem; font-weight:700; color:var(--navy); background:#fff3bf; border-radius:14px; padding:12px 22px; }
+  .timerbox { display:flex; align-items:center; gap:12px; background:#eef2f8; border-radius:16px; padding:12px 20px; }
+  #tdisp { font-size:2.6rem; font-weight:800; color:var(--navy); min-width:150px; text-align:center; font-variant-numeric:tabular-nums; }
+  #tdisp.done { color:#c92a2a; animation:blink 1s infinite; }
+  @keyframes blink { 50%{opacity:.3} }
+  .tbtn { border:none; background:var(--navy); color:#fff; border-radius:10px; padding:10px 16px; font-size:1rem; font-weight:700; cursor:pointer; }
+  .tbtn.small { background:#fff; color:var(--navy); border:2px solid var(--navy); padding:8px 12px; }
+
+  @media print {
+    body > *:not(#proj) { display:none !important; }
+    #proj { display:block !important; position:static; padding:0; }
+    .pj-top, .timerbox { display:none !important; }
+    .pj-title { font-size:26pt; } .pj-what { font-size:13pt; }
+    .step { padding:8px 12px; margin-bottom:8px; background:#fff; border:1px solid #999; break-inside:avoid; }
+    .step .n { width:28px; height:28px; flex-basis:28px; font-size:12pt; background:#fff; color:#000; border:2px solid #000; }
+    .step .t { font-size:13pt; padding-top:2px; }
+    .pj-emoji { font-size:30pt; } .pj-pill { font-size:10pt; padding:4px 10px; } .voice { font-size:11pt; padding:6px 12px; background:#fff; border:1px solid #999; }
+  }
+</style>
+</head>
+<body>
+<h1>🎲 Classroom Activity Picker</h1>
+<p class="sub">Every icebreaker, team-builder, and no-prep activity from the APEC handouts. <b>Click any activity</b> to open a projectable, student-friendly how-to — big steps, voice level, and a built-in timer. Use the Print button on any projectable to make a paper handout.</p>
+
+<div class="controls">
+  <div class="row"><label>Type</label><div id="cats"></div></div>
+  <div class="row"><label>Energy</label><div id="energies"></div></div>
+  <div class="row"><label>Prep</label><div id="preps"></div></div>
+  <div class="row"><label>Time</label><div id="times"></div></div>
+  <div class="row">
+    <input id="search" type="text" placeholder="Search activities...">
+    <button id="spin">🎯 Surprise Me!</button>
+    <span id="count"></span>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+<footer>Compiled from APEC new-teacher training handouts. Projectable views use plain language, one step at a time, and visual supports — designed so every student, including students with IEPs/504s, can follow along. Share this single file with classmates!</footer>
+
+<div id="proj">
+  <div class="pj-top">
+    <button class="pj-btn" onclick="window.print()">🖨 Print handout</button>
+    <button class="pj-btn solid" onclick="closeProj()">✕ Close (Esc)</button>
+  </div>
+  <div id="pj-content"></div>
+</div>
+
+<script>
+// [name, desc, cat, energy, prep, mins, voice(0-3), emoji, [steps]]
+// voice: 0 = silent, 1 = whisper, 2 = partner voice, 3 = group voice
+const A = [
+["Boarding Passes","Write a worry, fly it as a paper airplane, and find out you're not alone.","Icebreaker","high","low",15,2,"✈️",
+ ["Write ONE thing you are nervous about this year. Do NOT write your name.","Fold your paper into a paper airplane. Any design is okay.","When the teacher says GO, fly planes for 30 seconds. Fly any plane you find!","When the timer beeps, pick up the plane closest to you.","We read some out loud. See? Everyone has worries."]],
+["Two Truths and a Lie","Share three statements about yourself; classmates guess the lie.","Icebreaker","low","none",10,2,"🕵️",
+ ["Think of 2 things about you that are TRUE.","Think of 1 thing that is NOT true (a lie that could fool us).","Say all 3 in any order.","Classmates vote: which one is the lie?","Reveal the answer!"]],
+["Would You Rather?","Fun either/or questions students answer and explain.","Icebreaker","low","none",5,2,"🤔",
+ ["Listen to the question: 'Would you rather ___ or ___?'","Think quietly for 10 seconds.","Pick ONE side. There is no wrong answer.","Tell a neighbor WHY you picked it: 'I picked ___ because ___.'"]],
+["This or That Corners","Move to the corner that matches your choice.","Icebreaker","high","low",10,1,"🚶",
+ ["Look at the two choices posted in the corners.","Think: which one do YOU like more?","Walk quietly to that corner when the teacher says GO.","In your corner, tell one person why you chose it."]],
+["Name + Adjective Game","Introduce yourself with a matching adjective ('Creative Chris').","Icebreaker","low","none",10,3,"🏷️",
+ ["Think of a describing word that starts with the same letter as your name.","Example: 'Musical Mandy' or 'Daring D.J.'","When it's your turn, say your word + your name.","Bonus challenge: repeat the names that came before you!"]],
+["Emoji Introduction","Pick 3 emojis that describe you and explain why.","Icebreaker","low","none",10,2,"😀",
+ ["Pick 3 emojis that show who you are.","Draw them or write them on your card.","Share with a partner: 'I picked ___ because ___.'","Volunteers share one emoji with the class."]],
+["Favorite Things Speed Round","Rapid-fire favorites: food, song, hobby, movie.","Icebreaker","medium","none",5,2,"⚡",
+ ["The teacher calls a category: food, song, hobby, or movie.","You have 5 seconds to tell your partner your favorite.","New category, new answer. Keep it quick!","Switch partners halfway through."]],
+["Birthday Line-Up","Line up by birthday month and day — without talking.","Icebreaker","high","none",10,0,"🎂",
+ ["Voices OFF. This is a silent challenge.","Show your birthday with fingers, or mouth the month.","Find your spot: January is at the start of the line, December at the end.","When the line is done, we check it together out loud!"]],
+["Find Someone Who...","Bingo-style sheet: find classmates who match each box.","Icebreaker","high","some",15,2,"🔍",
+ ["Take your sheet and a pencil.","Walk around and ask classmates: 'Do you have a pet?' (or another box).","If they say YES, they sign that box. One box per person.","Fill a whole row to win. Keep going for a blackout!"]],
+["One Word Check-In","Describe your summer or mood in exactly one word.","Icebreaker","low","none",5,3,"1️⃣",
+ ["Think of ONE word that tells how you feel (or how summer was).","No sentences — just one word.","When it's your turn, say your word clearly.","It's okay to pass and come back."]],
+["Human Bingo","Mingle to find peers matching different descriptions.","Icebreaker","high","some",15,2,"🎟️",
+ ["Take your bingo board.","Find a classmate who matches a square. Ask them politely.","They initial the square. One square per person.","Say 'BINGO!' when you complete a row."]],
+["Four Corners","Move to the corner matching your opinion or interest.","Icebreaker","high","low",10,1,"📐",
+ ["Look at the 4 choices, one in each corner.","Think about YOUR answer first.","Walk to your corner quietly.","Share with your corner group: why did you choose it?"]],
+["Common Ground Challenge","Small groups find 5–10 things everyone has in common.","Icebreaker","medium","none",10,2,"🤝",
+ ["Sit with your group of 3-4.","Talk and find things that are true for EVERYONE in the group.","'We all like pizza' counts. 'We all have eyes' is too easy!","Write your list. Try to get 5 or more.","Share your most surprising one."]],
+["Silent Line-Up","Order yourselves by height or birthday — no talking.","Icebreaker","high","none",10,0,"🤫",
+ ["Voices OFF for the whole challenge.","Use hand signals to compare (taller/shorter, month numbers).","Move gently into the right order.","Thumbs up when your section looks right."]],
+["Would You Survive?","Discuss fun hypothetical scenarios in groups.","Icebreaker","medium","none",15,2,"🏝️",
+ ["Listen to the scenario (example: stranded on an island).","In your group, talk: what would you do FIRST?","Everyone shares one idea. There are no wrong ideas.","Pick your group's best plan and share it."]],
+["Stand Up If...","Stand when the statement is true for you.","Icebreaker","medium","none",5,0,"🧍",
+ ["Stay seated and listen: 'Stand up if you like pizza.'","If it's true for YOU, stand up.","Look around — who's standing with you?","Sit down and wait for the next one."]],
+["Snowball Toss","Write facts, crumple, toss, and guess whose is whose.","Icebreaker","high","none",10,2,"❄️",
+ ["Write 2 facts about yourself. No name!","Crumple your paper into a 'snowball.'","When the teacher says GO, toss snowballs gently for 20 seconds.","Pick up one snowball and read it.","Try to find the person it belongs to!"]],
+["Gallery Walk Introductions","Make a mini poster about yourself; classmates walk and look.","Icebreaker","medium","some",25,1,"🖼️",
+ ["Make a mini poster: your name, 3 things you love, 1 goal.","Drawings count! Words count! Both count!","Post your poster where the teacher shows you.","Walk the 'gallery' quietly and read your classmates' posters.","Leave a sticky-note compliment on 2 posters."]],
+["Speed Friendships","One-minute conversations, rotating partners.","Icebreaker","high","none",10,2,"⏱️",
+ ["Sit facing your first partner.","When the timer starts, answer the question on the board together.","When the timer beeps, wave goodbye and rotate.","New partner, new question. Keep it friendly and fast!"]],
+["Mingle Music Freeze","Walk while music plays; answer a prompt when it stops.","Icebreaker","high","low",10,2,"🎵",
+ ["When the music plays, walk safely around the room.","When the music STOPS, freeze!","Turn to the person closest to you.","Answer the question on the board together.","Music starts again? Keep walking!"]],
+["Personal Crest / Shield","Design symbols that represent you.","Icebreaker","low","some",25,1,"🛡️",
+ ["Get your shield template (or fold a paper into 4 boxes).","Box 1: something you love. Box 2: something you're good at.","Box 3: a goal. Box 4: your choice!","Draw or write in each box. Color if there's time.","Share ONE box with a partner."]],
+["All About Me Bag","Bring 3 objects that represent who you are.","Icebreaker","low","some",20,3,"👜",
+ ["At home, choose 3 small things that show who you are.","Put them in a bag and bring them to school.","When it's your turn, show one object at a time.","Tell us: 'This shows that I ___.'","Audience: eyes on the speaker, questions at the end."]],
+["Playlist Share","Share a favorite school-appropriate song.","Icebreaker","low","none",10,2,"🎧",
+ ["Think of ONE favorite song (school-appropriate).","Write the song + artist on your card.","Tell your group why you like it.","We'll build a class playlist from everyone's picks!"]],
+["Dream Vacation Map","Mark places you'd love to visit and explain why.","Icebreaker","low","some",15,2,"🗺️",
+ ["Look at the map (or draw your own).","Mark 1-3 places you dream of visiting.","Write one reason next to each place.","Share your top place with a partner: 'I want to go to ___ because ___.'"]],
+["Future Me","Describe a dream job or future goal.","Icebreaker","low","none",10,2,"🚀",
+ ["Close your eyes. Imagine yourself in 15 years.","What job are you doing? Where do you live?","Write or draw your 'Future Me.'","Share one detail with your table."]],
+["Identity Collage","Draw or cut out images representing your interests.","Icebreaker","low","some",30,1,"🎨",
+ ["Gather magazine pictures, or draw your own images.","Pick images that show YOUR interests and personality.","Glue or arrange them on your page.","Add your name in big letters.","Tell a partner about 2 of your images."]],
+["Classmate Interview","Interview a partner, then introduce them to the class.","Icebreaker","medium","none",20,2,"🎤",
+ ["Get a partner and the question list.","Partner A asks, Partner B answers. Then switch.","Write down your partner's best answers.","Introduce your partner to the class: 'This is ___. They love ___.'"]],
+["Comic Strip Intro","Create a short comic about your typical day.","Icebreaker","low","low",20,1,"💭",
+ ["Fold your paper into 4 boxes.","Box 1: your morning. Box 2: school. Box 3: after school. Box 4: night.","Draw quick pictures — stick figures are perfect!","Add speech bubbles if you want.","Share with your table."]],
+["Bucket List Share","Share one thing you hope to do someday.","Icebreaker","low","none",5,2,"🪣",
+ ["Think: what is ONE thing you really want to do someday?","It can be big (skydive!) or small (bake a cake).","Finish this sentence: 'Someday I want to ___.'","Share with a partner or the class."]],
+["Nickname Story","Explain the origin of a nickname or preferred name.","Icebreaker","low","none",10,3,"📛",
+ ["Think about your name or nickname.","Who gave it to you? What does it mean?","If you don't have a nickname, invent one you'd like!","Share your name story when it's your turn."]],
+["Rose, Thorn, Bud","Share a positive, a challenge, and something you look forward to.","Icebreaker","low","none",10,2,"🌹",
+ ["ROSE = something good that happened.","THORN = something hard or annoying.","BUD = something you're looking forward to.","Think of yours quietly first.","Share all three with your group: rose, thorn, bud."]],
+["Highs and Lows","Share one good and one difficult moment from summer.","Icebreaker","low","none",10,2,"📈",
+ ["Think of one HIGH from summer (a great moment).","Think of one LOW (a hard moment). Only share what you're comfortable sharing.","Tell your partner your high and your low.","Listen carefully to theirs — good listeners make good friends."]],
+["What Makes a Great Teacher/Class?","Discuss what a great classroom looks like.","Icebreaker","medium","none",15,2,"⭐",
+ ["In groups: what does a GREAT class look like? Sound like? Feel like?","Everyone gives at least one idea.","Write your group's top 3 ideas.","Share them — they'll help build our class rules!"]],
+["Question Ball","Toss a ball with discussion prompts written on it.","Icebreaker","medium","low",10,3,"🏐",
+ ["Sit or stand in a circle.","Catch the ball gently when it comes to you.","Read the question closest to your right thumb.","Answer it, then toss to someone who hasn't gone yet."]],
+["If I Were a Superhero...","Share your power and why you'd choose it.","Icebreaker","low","none",10,2,"🦸",
+ ["Think: if you could have ONE superpower, what would it be?","Think of how you would USE it.","Share: 'My power would be ___ so I could ___.'","Vote: class's most popular power!"]],
+["One Goal for This Year","Set an academic or personal goal.","Icebreaker","low","none",10,1,"🎯",
+ ["Think of ONE goal for this year. School or personal.","Make it specific: 'read 10 books,' not just 'read more.'","Write it on your goal card.","Optional: share with a partner. We'll check on goals later this year!"]],
+["Learning Style Poll","Discuss how you learn best.","Icebreaker","low","none",10,2,"🧠",
+ ["Think: do you learn best by SEEING, HEARING, or DOING?","Move to the sign that matches you (or raise your hand in the poll).","Tell someone near you: 'I learn best when ___.'","Teacher tip: there's no single 'right' style — mixing helps everyone!"]],
+["What I Want You to Know","Share optional personal facts with the teacher.","Icebreaker","low","none",10,0,"💌",
+ ["This one is just between you and your teacher.","Write anything you want me to know about you.","Ideas: what you're proud of, what's hard, what helps you.","No sharing out loud. Turn it in face-down. I read every one."]],
+["Classroom Hopes & Fears","Share hopes and concerns for the year.","Icebreaker","low","none",15,2,"🎈",
+ ["Write one HOPE for this year on the green note.","Write one WORRY on the yellow note. No names needed.","Post them on the class chart.","We'll read some together — and make a plan for the worries."]],
+["Advice to Future Students","Imagine giving advice about succeeding in this class.","Icebreaker","low","none",15,1,"📜",
+ ["Imagine a new student joins us next year.","Write 3 tips that would help them succeed in this class.","Start each tip with a verb: 'Bring...', 'Ask...', 'Try...'","Best tips go in our class advice book!"]],
+["Partner Interviews","Interview a partner and introduce them to the class.","Team-Builder","medium","none",20,2,"🗣️",
+ ["Pair up. Get the interview questions.","Ask your partner each question. Listen closely.","Switch roles.","Introduce your partner using 2 things you learned."]],
+["Name Toss","Toss a ball while saying classmates' names.","Team-Builder","high","none",10,3,"🏀",
+ ["Stand in a circle.","Say a classmate's NAME, then toss the ball gently to them.","They say another name and toss again.","Everyone goes once before anyone goes twice.","Speed round: how fast can the whole circle go?"]],
+["Classmate Bingo","Bingo board with traits or experiences.","Team-Builder","high","some",15,2,"🅱️",
+ ["Take your bingo board and pencil.","Ask classmates about the squares: 'Have you ever...?'","If yes, they sign. One signature per person.","Row = BINGO. Whole board = superstar!"]],
+["Cup Stack Challenge","Teams stack cups into a pyramid.","Team-Builder","high","low",15,2,"🥤",
+ ["Get your team's cups.","Goal: build a pyramid before the timer ends.","Everyone must place at least 2 cups.","If it falls — no problem! Rebuild together.","Hands up when your pyramid is done!"]],
+["Paper Tower","Build the tallest tower using only paper.","Team-Builder","high","low",20,2,"🗼",
+ ["Your team gets paper. That's it — no tape, no scissors.","Plan for 2 minutes BEFORE you build.","Build the tallest tower that stands on its own.","When the timer beeps: hands off! We measure."]],
+["Marshmallow Challenge","Build a structure that holds a marshmallow on top.","Team-Builder","high","some",25,2,"🍡",
+ ["Your team gets spaghetti, tape, string, and 1 marshmallow.","Build the TALLEST structure you can.","The marshmallow must sit on TOP without falling.","Test early! Don't wait for the last minute.","Hands off when the timer beeps."]],
+["Index Card Bridge","Build a bridge from index cards.","Team-Builder","medium","low",20,2,"🌉",
+ ["Your team gets index cards (folding is allowed!).","Build a bridge between the two books.","Goal: the bridge holds a marker without collapsing.","Test gently. Improve. Test again."]],
+["Paper Chain Race","Create the longest chain from one sheet of paper.","Team-Builder","high","low",15,2,"⛓️",
+ ["Your team gets ONE sheet of paper, scissors, and tape.","Plan: how do you cut it to make the LONGEST chain?","Cut strips, loop them, connect them.","When time's up, we stretch out the chains and measure!"]],
+["Puzzle Challenge","Complete a puzzle together.","Team-Builder","low","low",20,1,"🧩",
+ ["Pour the pieces out gently. Flip them face-up together.","Find the corner and edge pieces first.","Everyone works on one section.","Quiet teamwork voices. Celebrate when it's done!"]],
+["LEGO Build Teamwork","Recreate a model with limited communication.","Team-Builder","medium","some",25,1,"🧱",
+ ["One teammate (the LOOKER) sees the secret model.","The looker describes it — but can't touch the bricks!","Builders listen and build what they hear.","Switch roles halfway.","Compare your build with the real model!"]],
+["Save the Egg","Design a protective structure for an egg drop.","Team-Builder","high","some",35,2,"🥚",
+ ["Meet your egg. Your job: keep it safe from a big drop!","Check your materials: straws, tape, paper, cotton...","Design first — sketch your idea as a team.","Build your egg protector.","Drop test! Did your egg survive?"]],
+["Straw Tower","Build using straws and tape only.","Team-Builder","medium","some",25,2,"🥨",
+ ["Your team gets straws and tape only.","Plan for 2 minutes: sketch your tower.","Build tall AND stable — it must stand alone.","Hands off at the timer. Tallest standing tower wins!"]],
+["Minute-to-Win-It Games","Short, silly team competitions.","Team-Builder","high","some",20,3,"🏆",
+ ["Listen to the challenge rules — each game lasts 60 seconds.","Cheer for your teammate — kindly!","When the timer starts, GO!","Points for finishing, points for teamwork.","Rotate so everyone plays at least once."]],
+["Escape Room Puzzles","Solve clues together to 'escape.'","Team-Builder","medium","some",30,2,"🔐",
+ ["Your team gets the first clue envelope.","Read it OUT LOUD together.","Solve it to unlock the next clue.","Stuck for 3 minutes? Ask for a hint card.","Solve all clues before the timer to escape!"]],
+["Desert Island Challenge","Choose survival items as a team.","Team-Builder","low","none",20,2,"🏝️",
+ ["Your team is 'stranded' on an island!","Look at the item list. You may keep only 5.","Everyone suggests items and says WHY.","Agree as a team — everyone gets a voice.","Share your 5 items and reasons with the class."]],
+["Mystery Bag","Infer object uses from clues.","Team-Builder","medium","some",15,2,"🎒",
+ ["Your team gets a mystery bag. Don't peek!","Feel the object through the bag. No looking!","Each teammate makes one guess.","Read the clue card for a hint.","Reveal! Which team guessed right?"]],
+["Build a Boat","Create a floating craft from simple materials.","Team-Builder","high","some",30,2,"⛵",
+ ["Materials: foil, straws, tape. Goal: a boat that FLOATS.","Design together first — 3 minutes.","Build your boat.","Float test! How many pennies can it hold before sinking?"]],
+["Hidden Picture Challenge","Combine clues to solve an image puzzle.","Team-Builder","low","some",15,1,"🖼️",
+ ["Each teammate gets ONE clue card. Don't show it — describe it!","Take turns telling what your clue shows.","Put the ideas together: what is the hidden picture?","Agree on a team answer, then reveal!"]],
+["Blind Drawing","One student describes while another draws.","Team-Builder","low","none",15,2,"✏️",
+ ["Partner A sees the secret picture. Partner B has paper and pencil.","A describes the picture using ONLY words — no pointing!","B draws exactly what they hear.","Compare the drawing to the real picture. Laugh together!","Switch roles with a new picture."]],
+["Human Knot","Untangle yourselves without letting go.","Team-Builder","high","none",15,2,"🪢",
+ ["Stand in a tight circle.","Reach across and hold hands with two DIFFERENT people.","Now untangle into a circle — WITHOUT letting go!","Step over, duck under, turn slowly. Talk to each other.","Gentle hands. If it hurts, say 'stop.'"]],
+["Collaborative Mural","Each student contributes to a class poster.","Team-Builder","low","some",30,1,"🖌️",
+ ["Our class gets one BIG poster.","Everyone gets a section (or adds to the theme).","Draw or write something that represents YOU.","Respect others' work — no drawing over anyone.","When it's done, it goes on our wall all year!"]],
+["Story Chain","Take turns adding to a story.","Team-Builder","low","none",15,3,"📖",
+ ["The teacher starts a story: 'Once upon a time...'","When it's your turn, add ONE sentence.","Listen closely so your sentence connects.","You can be funny, but keep it kind.","The last person must END the story!"]],
+["Group Comic Strip","Teams create a comic together.","Team-Builder","low","low",25,2,"💬",
+ ["Your team gets a 6-box comic template.","Agree on a simple story: beginning, middle, end.","Each teammate draws at least one box.","Add speech bubbles.","Share your comic with another team!"]],
+["Invent a Product","Design and pitch a silly invention.","Team-Builder","medium","none",30,2,"💡",
+ ["Team mission: invent something the world has never seen!","Brainstorm — every idea is welcome, silly is great.","Pick one. Draw it and name it.","Plan a 30-second 'commercial' pitch.","Pitch it to the class!"]],
+["Class Mascot Design","Groups create a mascot and slogan.","Team-Builder","medium","low",25,2,"🦁",
+ ["Your group designs a mascot for OUR class.","Decide: animal? creature? robot?","Draw it big. Give it a name.","Write a slogan: short and catchy.","Present it — the class votes on a winner!"]],
+["Music & Movement Freeze","Dance and freeze with teamwork tasks.","Team-Builder","high","low",10,1,"🕺",
+ ["When the music plays, move/dance in your own space.","When it STOPS — freeze like a statue!","Listen for the task: 'Group of 3!' or 'High-five 2 people!'","Do the task quickly and kindly.","Music on? Dance again!"]],
+["Collaborative Poem","Each student contributes one line.","Team-Builder","low","none",15,1,"📝",
+ ["Our topic is on the board.","Write ONE line about it on your strip.","It doesn't need to rhyme. It needs to be YOURS.","Add your strip to the class poem.","We read the whole poem out loud together."]],
+["Relay Races","Academic or fun relays with a teamwork focus.","Team-Builder","high","low",20,3,"🏃",
+ ["Line up with your team.","One teammate goes at a time — complete the task, run back, tag.","Cheer for your team the whole time.","Everyone goes at least once.","Finished teams sit and cheer for others!"]],
+["Hula Hoop Pass","Pass a hoop around a circle without breaking hands.","Team-Builder","high","low",10,2,"⭕",
+ ["Hold hands in a circle. The hoop hangs on one pair of arms.","Pass the hoop around the circle — WITHOUT letting go of hands!","Step through it, duck, wiggle — teamwork!","Beat the timer. Then beat your own record!"]],
+["Cross the River","Use paper 'stepping stones' to cross together.","Team-Builder","high","low",15,2,"🪨",
+ ["Your team must cross the 'river' using paper stepping stones.","You can ONLY step on stones.","A stone with nobody touching it gets swept away (teacher takes it)!","Plan together. Move together. Help each other balance.","The whole team must make it across."]],
+["Balloon Keep-Up","Keep balloons off the floor together.","Team-Builder","high","low",10,2,"🎈",
+ ["Goal: don't let the balloon touch the floor!","Gentle taps only. Stay in your space.","Challenge 1: same person can't hit it twice in a row.","Challenge 2: we add MORE balloons!","Count your team's record out loud."]],
+["Scoot Game","Rotate around stations solving problems collaboratively.","Team-Builder","high","some",25,1,"🔄",
+ ["Start at your numbered station with your partner.","Solve the problem at that station on your answer sheet.","When the teacher says 'SCOOT!' — move to the next station.","Move quickly and quietly.","Finish all stations, then we check together!"]],
+["Treasure Hunt","Team scavenger hunt around the room or school.","Team-Builder","high","some",30,1,"🗝️",
+ ["Your team gets clue #1. Read it together.","Solve it to find where clue #2 is hiding.","Walk (don't run), whisper (don't shout).","Everyone stays with the team — no splitting up.","Find the treasure before the timer!"]],
+["One Word Story","Tell a story one word at a time.","Team-Builder","low","none",10,3,"🔤",
+ ["Sit in a circle.","We build a story ONE word per person.","Listen closely — your word must fit the last one.","Say the first word that makes sense. Don't overthink!","We'll retell the whole silly story at the end."]],
+["Pass the Clap","Build rhythm and focus in a circle.","Team-Builder","medium","none",5,0,"👏",
+ ["Stand in a circle. Voices off — this is about eyes and ears.","Turn to your neighbor and clap at the SAME time as them.","They pass the clap to the next person.","How fast can the clap travel the whole circle?","Try reversing direction without warning!"]],
+["Three-Word Check-In","Describe your mood or day in three words.","Team-Builder","low","none",5,2,"3️⃣",
+ ["Think about your day (or your mood right now).","Choose exactly THREE words that describe it.","Example: 'tired but happy.'","Share your three words with your group or the class."]],
+["Class Goals Brainstorm","Build shared expectations together.","Team-Builder","low","none",20,2,"🥅",
+ ["Question on the board: 'What do we want our class to BE like?'","Write every idea on sticky notes — one idea per note.","Post them. We group the similar ones together.","Together we turn the biggest groups into 3-5 class goals.","Everyone signs the final poster. It's OURS."]],
+["Think-Pair-Share","Discuss ideas before whole-class sharing.","Academic","low","none",10,2,"👥",
+ ["THINK: read the question. Think quietly. No hands yet.","PAIR: turn to your partner. Take turns sharing your thinking.","Listen — you might change or grow your answer.","SHARE: pairs share with the class. You can share your partner's idea (give them credit!)."]],
+["Jigsaw Learning","Groups become experts, then teach peers.","Academic","medium","some",35,2,"🧩",
+ ["Home group: each person gets a DIFFERENT piece of the topic.","Expert group: meet with others who have YOUR piece. Learn it well together.","Practice explaining it simply.","Return to your home group. Teach your piece!","Everyone learns all the pieces — the puzzle is complete."]],
+["Gallery Walk","Rotate and respond to prompts posted around the room.","Academic","medium","some",25,1,"🚶‍♀️",
+ ["Posters with questions are around the room.","With your group, start at your assigned poster.","Read it. Talk quietly. Write your group's answer or comment.","Rotate when the teacher signals.","At your last poster, read ALL the answers and circle the best one."]],
+["Peer Teaching","Explain concepts to partners.","Academic","low","none",15,2,"👩‍🏫",
+ ["Partner A is the teacher first. Partner B is the student.","A explains the concept in their own words.","B asks at least one question.","Switch roles!","Both write one sentence: 'The main idea is ___.'"]],
+["Vocabulary Charades","Act out terms collaboratively.","Academic","high","low",15,3,"🎭",
+ ["Your team gets a vocabulary word. Keep it secret!","Plan for 30 seconds: how do you ACT it out? No words, no letters!","Perform for the class.","The class guesses the word.","Bonus point if the guesser can define it!"]],
+["Math Relay","Solve problems in rotating teams.","Academic","high","low",20,2,"➗",
+ ["Teams line up. Problem #1 is at the board.","First teammate solves step 1, runs back, tags the next.","Next teammate checks the last step, then does the next one.","Team checks the final answer together before turning it in.","Accuracy beats speed — wrong answers go back for fixing!"]],
+["Debate Teams","Structured teamwork around discussion topics.","Academic","medium","some",30,2,"⚖️",
+ ["Your team gets a side: FOR or AGAINST. (You argue your side even if you disagree!)","Prep: find 3 reasons with evidence.","Speaker 1 states your side. Speaker 2 responds to the other team.","Use respectful sentence starters: 'I hear you, but consider...'","Judges vote on the strongest ARGUMENTS, not the loudest voices."]],
+["Vocabulary Connections","Define, draw, use, and connect key terms.","Sub-Day Saver","low","none",30,1,"🔗",
+ ["Fold your paper into 4 boxes for each word.","Box 1: DEFINE the word in your own words.","Box 2: DRAW a picture or symbol for it.","Box 3: USE it in a sentence.","Box 4: CONNECT it to another word and explain the link."]],
+["Color-by-Answer","Solve questions and color sections based on answers.","Sub-Day Saver","low","some",25,0,"🖍️",
+ ["Solve the first problem on the page.","Find your answer in the key. It tells you the COLOR.","Color that section of the picture.","Keep going — the picture appears as you solve!","Silent focus time. Raise your hand for help."]],
+["Read-Aloud + Universal Questions","Read any passage; answer main idea, evidence, inference, vocabulary, summary.","Sub-Day Saver","low","none",35,1,"📚",
+ ["Listen (or follow along) as the passage is read aloud.","Question 1: What is the MAIN IDEA?","Question 2: What EVIDENCE supports it?","Question 3: What can you INFER (figure out) that isn't written?","Define 3 tricky words. Then summarize in 5 sentences or a drawing."]],
+["One-Pager Assignment","One-page visual summary of the current topic.","Sub-Day Saver","low","none",45,1,"📄",
+ ["You get ONE page to show everything important about our topic.","Must-have 1: key ideas (words or bullets).","Must-have 2: at least one visual (drawing, diagram, symbol).","Must-have 3: one example.","Must-have 4: one real-world connection. Fill your page — make it yours!"]],
+["Comic Strip Summary","Explain a process, story, or concept through comics.","Sub-Day Saver","low","none",30,1,"🗯️",
+ ["Fold your paper into 6 boxes.","Box 1: how it starts. Boxes 2-5: what happens. Box 6: how it ends.","Stick figures welcome! Ideas matter more than art.","Add captions or speech bubbles to explain.","Trade with a neighbor: can they follow your comic?"]],
+["Would You Rather? (Justify)","Choose between two options and justify in writing.","Sub-Day Saver","low","none",15,1,"✍️",
+ ["Read the two choices.","Pick one. There is no wrong answer!","Write: 'I would rather ___ because ___.'","Give at least 2 reasons.","Bonus: what would someone who picked the OTHER side say?"]],
+["Teach-the-Class Mini Poster","Poster teaching a concept: explanation, example, visual, practice question.","Sub-Day Saver","low","low",40,1,"📋",
+ ["Pick (or receive) one concept from our unit.","Your poster needs: an EXPLANATION in your own words.","...an EXAMPLE.","...a VISUAL (drawing or diagram).","...and a PRACTICE QUESTION for the class. Volunteers present at the end!"]],
+["Real-World Application Prompt","Explain why a concept matters in real life.","Sub-Day Saver","low","none",20,1,"🌍",
+ ["Topic is on the board.","Answer 1: WHY does this matter?","Answer 2: WHO uses it in real life?","Answer 3: WHERE have you seen it outside school?","Write sentences or draw — then share one answer."]],
+["Graphic Organizer Station","Venn diagrams, Frayer models, KWL charts, mind maps.","Sub-Day Saver","low","some",25,1,"🗂️",
+ ["Choose your organizer (or use the one assigned).","Venn: compare two things. Frayer: go deep on one word.","KWL: what you Know, Want to know, and (later) Learned.","Mind map: big idea in the middle, branches out.","Fill every section. Neat enough for someone else to read!"]]
+];
+
+const VOICE = ["🤫 Voice level 0 — silent", "🗣 Voice level 1 — whisper", "🗣 Voice level 2 — partner voice", "📣 Voice level 3 — group voice"];
+const state = {cat:"All", energy:"All", prep:"All", time:"All", q:""};
+const CATS = ["All","Icebreaker","Team-Builder","Academic","Sub-Day Saver"];
+const ENERGIES = ["All","low","medium","high"];
+const PREPS = ["All","none","low","some"];
+const TIMES = ["All","≤10 min","11-20 min","20+ min"];
+
+function chips(id, opts, key) {
+  const el = document.getElementById(id);
+  opts.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "chip" + (o === "All" ? " on" : "");
+    b.textContent = o;
+    b.onclick = () => { state[key] = o; [...el.children].forEach(c => c.classList.toggle("on", c === b)); render(); };
+    el.appendChild(b);
+  });
+}
+chips("cats", CATS, "cat"); chips("energies", ENERGIES, "energy"); chips("preps", PREPS, "prep"); chips("times", TIMES, "time");
+document.getElementById("search").oninput = e => { state.q = e.target.value.toLowerCase(); render(); };
+
+function timeOk(m) {
+  if (state.time === "All") return true;
+  if (state.time === "≤10 min") return m <= 10;
+  if (state.time === "11-20 min") return m > 10 && m <= 20;
+  return m > 20;
+}
+function filtered() {
+  return A.filter(a =>
+    (state.cat === "All" || a[2] === state.cat) &&
+    (state.energy === "All" || a[3] === state.energy) &&
+    (state.prep === "All" || a[4] === state.prep) &&
+    timeOk(a[5]) &&
+    (!state.q || (a[0] + " " + a[1]).toLowerCase().includes(state.q)));
+}
+function render() {
+  const f = filtered();
+  document.getElementById("grid").innerHTML = f.map(a => {
+    const i = A.indexOf(a);
+    return `<div class="card" onclick="openProj(${i})"><h3>${a[7]} ${a[0]}</h3><p>${a[1]}</p>
+      <div class="tags"><span class="tag">${a[2]}</span><span class="tag energy-${a[3]}">${a[3]} energy</span>
+      <span class="tag">prep: ${a[4]}</span><span class="tag">~${a[5]} min</span></div>
+      <div class="open-hint">▶ Click to project or print</div></div>`;
+  }).join("");
+  document.getElementById("count").textContent = `${f.length} of ${A.length} activities`;
+}
+
+// ---------- projectable ----------
+let tInt = null, tLeft = 0;
+function fmt(s) { return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+function openProj(i) {
+  const a = A[i];
+  stopTimer();
+  tLeft = a[5] * 60;
+  document.getElementById("pj-content").innerHTML = `
+    <div class="pj-head"><div class="pj-emoji">${a[7]}</div><div class="pj-title">${a[0]}</div></div>
+    <div class="pj-what">${a[1]}</div>
+    <div class="pj-info">
+      <span class="pj-pill">⏰ about ${a[5]} minutes</span>
+      <span class="pj-pill">${a[2]}</span>
+    </div>
+    <div class="steps">${a[8].map((s, n) => `<div class="step"><div class="n">${n + 1}</div><div class="t">${s}</div></div>`).join("")}</div>
+    <div class="pj-bottom">
+      <div class="voice">${VOICE[a[6]]}</div>
+      <div class="timerbox">
+        <span id="tdisp">${fmt(tLeft)}</span>
+        <button class="tbtn" onclick="startTimer()">▶ Start</button>
+        <button class="tbtn small" onclick="stopTimer()">⏸</button>
+        <button class="tbtn small" onclick="adjTimer(-60)">−1 min</button>
+        <button class="tbtn small" onclick="adjTimer(60)">+1 min</button>
+      </div>
+    </div>`;
+  document.getElementById("proj").classList.add("show");
+  window.scrollTo(0, 0);
+}
+function closeProj() { document.getElementById("proj").classList.remove("show"); stopTimer(); }
+function startTimer() {
+  stopTimer();
+  tInt = setInterval(() => {
+    tLeft = Math.max(0, tLeft - 1);
+    const d = document.getElementById("tdisp");
+    if (d) { d.textContent = fmt(tLeft); if (tLeft === 0) { d.classList.add("done"); d.textContent = "TIME!"; stopTimer(); } }
+  }, 1000);
+}
+function stopTimer() { if (tInt) clearInterval(tInt); tInt = null; }
+function adjTimer(d) {
+  tLeft = Math.max(0, tLeft + d);
+  const el = document.getElementById("tdisp");
+  if (el) { el.classList.remove("done"); el.textContent = fmt(tLeft); }
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeProj(); });
+
+document.getElementById("spin").onclick = () => {
+  const f = filtered();
+  if (!f.length) return;
+  openProj(A.indexOf(f[Math.floor(Math.random() * f.length)]));
+};
+render();
+</script>
+</body>
+</html>
